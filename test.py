@@ -1,7 +1,5 @@
 import requests
 
-link = "https://google.com"
-
-url = requests.get(link)
+url = requests.get("https://google.com")
 
 print(url.status_code)
