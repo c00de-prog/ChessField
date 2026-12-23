@@ -6,11 +6,17 @@ screen = pygame.display.set_mode((640, 640))
 pygame.display.set_caption("ChessField")
 running = True
 
+# Size of a single square on the 8x8 board
 sq_size = 640 // 8
 light = (238, 214, 177)
 dark = (184, 139, 94)
 
-font = pygame.font.SysFont("segoeuisymbol", 55) 
+# Selection and error-highlight state
+selected_sq = None   # Index of the selected piece (0..63), or None
+flash_sq = None      # Square where the illegal move attempt happened
+flash_until = 0      # Timestamp (ms) until the red highlight stays visible
+
+font = pygame.font.SysFont("segoeuisymbol", 55)
 
 UNICODE_PIECES = {
     "P": "♙", "N": "♘", "B": "♗", "R": "♖", "Q": "♕", "K": "♔",
@@ -20,26 +26,63 @@ UNICODE_PIECES = {
 board = chess.Board()
 
 while running:
+    # Handle input events
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-    
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            x, y = event.pos
+            col = x // sq_size
+            row = y // sq_size
+            # Convert screen coordinates to a python-chess square index (rank 0 at bottom)
+            sq = chess.square(col, 7 - row)
+
+            if selected_sq is None:
+                # First click: select a piece belonging to the side to move
+                piece = board.piece_at(sq)
+                if piece is not None and piece.color == board.turn:
+                    selected_sq = sq
+            else:
+                # Second click: attempt the move
+                move = chess.Move(selected_sq, sq)
+                if move in board.legal_moves:
+                    board.push(move)
+                    selected_sq = None
+                else:
+                    # Illegal move: trigger a 300 ms flash and clear selection
+                    flash_sq = sq
+                    flash_until = pygame.time.get_ticks() + 300
+                    selected_sq = None
+
+    # Draw board squares, highlights, and pieces
     for row in range(8):
-        for col in range (8):
-            color = light if (row + col) % 2 == 0 else dark 
+        for col in range(8):
+            color = light if (row + col) % 2 == 0 else dark
             rect = pygame.Rect(col * sq_size, row * sq_size, sq_size, sq_size)
             pygame.draw.rect(screen, color, rect)
 
-            # Convert screen (col, row) to python-chess square index (rank 0 is at the bottom)
             sq = chess.square(col, 7 - row)
-            # Fetch the piece standing on this square, or None if empty
             piece = board.piece_at(sq)
 
+            # Yellow border for the selected piece
+            if sq == selected_sq:
+                pygame.draw.rect(screen, (246, 246, 105), rect, 4)
 
+            # Red border on illegal move while the timer is still active
+            if flash_sq is not None and pygame.time.get_ticks() < flash_until:
+                if flash_sq == sq:
+                    pygame.draw.rect(screen, (220, 60, 60), rect, 4)
+
+            # Draw the piece over the square and borders
             if piece is not None:
                 symbol = UNICODE_PIECES[piece.symbol()]
                 surf = font.render(symbol, True, (20, 20, 20))
                 screen.blit(surf, surf.get_rect(center=rect.center))
+
+    # Reset the error timer outside the board loops so frame state stays consistent
+    if flash_sq is not None and pygame.time.get_ticks() >= flash_until:
+        flash_sq = None
+        flash_until = 0
 
     pygame.display.flip()
 
