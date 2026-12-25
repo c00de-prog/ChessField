@@ -69,6 +69,7 @@ while running:
             pygame.draw.rect(screen, color, rect)
             check = board.is_check()
 
+
             sq = chess.square(col, 7 - row)
             piece = board.piece_at(sq)
 
@@ -83,7 +84,20 @@ while running:
 
             if check == True:
                 if sq == board.king(board.turn):
-                    pygame.draw.rect(screen, (220, 60, 60), rect, 4)
+                        pygame.draw.rect(screen, (220, 60, 60), rect, 4)
+
+
+            if board.is_checkmate():
+                winner = not board.turn
+                if winner == chess.WHITE:
+                    text = font.render("Checkmate! White Won!!", True, (250, 250, 250))
+                    text_c = text.get_rect(center=(320, 320))
+                    screen.blit(text, text_c)
+                else:
+                    text = font.render("Checkmate! Black Won!!", True, (250, 250, 250))
+                    text_c = text.get_rect(center=(320, 320))
+                    screen.blit(text, text_c)
+            
 
             # Draw the piece over the square and borders
             if piece is not None:
@@ -95,6 +109,7 @@ while running:
     if flash_sq is not None and pygame.time.get_ticks() >= flash_until:
         flash_sq = None
         flash_until = 0
+            
 
     pygame.display.flip()
 
