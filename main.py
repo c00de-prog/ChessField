@@ -44,8 +44,15 @@ while running:
                     selected_sq = sq
             else:
                 # Second click: attempt the move
+                piece = board.piece_at(selected_sq)
+                check = piece.piece_type
                 move = chess.Move(selected_sq, sq)
-                if move in board.legal_moves:
+                if check == chess.PAWN:
+                    if piece.color == chess.WHITE and chess.square_rank(sq) == 7:
+                        move = chess.Move(selected_sq, sq, promotion=chess.QUEEN)
+                    elif piece.color == chess.BLACK and chess.square_rank(sq) == 0:
+                        move = chess.Move(selected_sq, sq, promotion=chess.QUEEN)
+                if move in board.legal_moves:   
                     board.push(move)
                     selected_sq = None
                 else:
@@ -53,13 +60,14 @@ while running:
                     flash_sq = sq
                     flash_until = pygame.time.get_ticks() + 300
                     selected_sq = None
-
+             
     # Draw board squares, highlights, and pieces
     for row in range(8):
         for col in range(8):
             color = light if (row + col) % 2 == 0 else dark
             rect = pygame.Rect(col * sq_size, row * sq_size, sq_size, sq_size)
             pygame.draw.rect(screen, color, rect)
+            check = board.is_check()
 
             sq = chess.square(col, 7 - row)
             piece = board.piece_at(sq)
@@ -71,6 +79,10 @@ while running:
             # Red border on illegal move while the timer is still active
             if flash_sq is not None and pygame.time.get_ticks() < flash_until:
                 if flash_sq == sq:
+                    pygame.draw.rect(screen, (220, 60, 60), rect, 4)
+
+            if check == True:
+                if sq == board.king(board.turn):
                     pygame.draw.rect(screen, (220, 60, 60), rect, 4)
 
             # Draw the piece over the square and borders
