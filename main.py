@@ -89,6 +89,12 @@ while running:
             if sq == selected_sq:
                 pygame.draw.rect(screen, (246, 246, 105), rect, 4)
 
+            if selected_sq is not None:
+                for move in board.legal_moves:
+                    if move.from_square == selected_sq:
+                        if move.to_square == sq:
+                            pygame.draw.circle(screen, (70, 120, 85), rect.center, sq_size // 10)
+
             # Red border on illegal move while the timer is still active
             if flash_sq is not None and pygame.time.get_ticks() < flash_until:
                 if flash_sq == sq:
@@ -97,6 +103,7 @@ while running:
             if check == True:
                 if sq == board.king(board.turn):
                         pygame.draw.rect(screen, (220, 60, 60), rect, 4)
+
 
 
             if board.is_checkmate():
