@@ -37,7 +37,6 @@ while running:
             running = False
         elif event.type == pygame.VIDEORESIZE:
             screen = pygame.display.set_mode(event.size, pygame.RESIZABLE)
-            print(screen)
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             x, y = event.pos
             col = x // sq_size
@@ -52,22 +51,27 @@ while running:
                     selected_sq = sq
             else:
                 # Second click: attempt the move
-                piece = board.piece_at(selected_sq)
-                check = piece.piece_type
-                move = chess.Move(selected_sq, sq)
-                if check == chess.PAWN:
-                    if piece.color == chess.WHITE and chess.square_rank(sq) == 7:
-                        move = chess.Move(selected_sq, sq, promotion=chess.QUEEN)
-                    elif piece.color == chess.BLACK and chess.square_rank(sq) == 0:
-                        move = chess.Move(selected_sq, sq, promotion=chess.QUEEN)
-                if move in board.legal_moves:   
-                    board.push(move)
-                    selected_sq = None
+                target_piece = board.piece_at(sq)
+                if target_piece is not None and target_piece.color == board.turn:
+                    selected_sq = sq
                 else:
-                    # Illegal move: trigger a 300 ms flash and clear selection
-                    flash_sq = sq
-                    flash_until = pygame.time.get_ticks() + 300
-                    selected_sq = None
+                    piece = board.piece_at(selected_sq)
+                    check = piece.piece_type
+                    move = chess.Move(selected_sq, sq)
+                    if check == chess.PAWN:
+                        if piece.color == chess.WHITE and chess.square_rank(sq) == 7:
+                            move = chess.Move(selected_sq, sq, promotion=chess.QUEEN)
+                        elif piece.color == chess.BLACK and chess.square_rank(sq) == 0:
+                            move = chess.Move(selected_sq, sq, promotion=chess.QUEEN)
+
+                    if move in board.legal_moves:   
+                        board.push(move)
+                        selected_sq = None
+                    else:
+                        # Illegal move: trigger a 300 ms flash and clear selection
+                        flash_sq = sq
+                        flash_until = pygame.time.get_ticks() + 300
+                        selected_sq = None
     sq_size = min(screen.get_size()) // 8   
     # Draw board squares, highlights, and pieces
     for row in range(8):
