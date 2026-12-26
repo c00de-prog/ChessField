@@ -2,12 +2,17 @@ import pygame
 import chess
 
 pygame.init()
-screen = pygame.display.set_mode((640, 640))
+screen = pygame.display.set_mode((640,640), pygame.RESIZABLE)
 pygame.display.set_caption("ChessField")
+clock = pygame.time.Clock()
+window = pygame.Window.from_display_module()
+window.maximize()
 running = True
 
+
+sq_size = min(screen.get_size()) // 8
+
 # Size of a single square on the 8x8 board
-sq_size = 640 // 8
 light = (238, 214, 177)
 dark = (184, 139, 94)
 
@@ -30,6 +35,9 @@ while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+        elif event.type == pygame.VIDEORESIZE:
+            screen = pygame.display.set_mode(event.size, pygame.RESIZABLE)
+            print(screen)
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             x, y = event.pos
             col = x // sq_size
@@ -60,7 +68,7 @@ while running:
                     flash_sq = sq
                     flash_until = pygame.time.get_ticks() + 300
                     selected_sq = None
-             
+    sq_size = min(screen.get_size()) // 8   
     # Draw board squares, highlights, and pieces
     for row in range(8):
         for col in range(8):
@@ -109,8 +117,8 @@ while running:
     if flash_sq is not None and pygame.time.get_ticks() >= flash_until:
         flash_sq = None
         flash_until = 0
-            
-
+    w, h = screen.get_size()
     pygame.display.flip()
+    clock.tick(60)
 
 pygame.quit()
