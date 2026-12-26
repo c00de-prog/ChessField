@@ -25,13 +25,16 @@ flash_sq = None      # Square where the illegal move attempt happened
 flash_until = 0      # Timestamp (ms) until the red highlight stays visible
 
 font = pygame.font.SysFont("segoeuisymbol", 55)
+ui_font = pygame.font.SysFont("arial", 24)
 
 UNICODE_PIECES = {
     "P": "♙", "N": "♘", "B": "♗", "R": "♖", "Q": "♕", "K": "♔",
     "p": "♟", "n": "♞", "b": "♝", "r": "♜", "q": "♛", "k": "♚",
 }
 
+
 board = chess.Board()
+move_history = []
 
 while running:
     # Handle input events
@@ -42,6 +45,10 @@ while running:
             x, y = event.pos
             col = x // sq_size
             row = y // sq_size
+
+            if not (0 <= col < 8 and 0 <= row < 8):
+                continue
+
             # Convert screen coordinates to a python-chess square index (rank 0 at bottom)
             sq = chess.square(col, 7 - row)
 
@@ -66,6 +73,8 @@ while running:
                             move = chess.Move(selected_sq, sq, promotion=chess.QUEEN)
 
                     if move in board.legal_moves:   
+                        san = board.san(move)
+                        move_history.append(san)
                         board.push(move)
                         selected_sq = None
                     else:
@@ -139,7 +148,11 @@ while running:
     if flash_sq is not None and pygame.time.get_ticks() >= flash_until:
         flash_sq = None
         flash_until = 0
-    pygame.display.flip()
+    for index, move_text in enumerate(move_history):
+        text = ui_font.render(move_text, True, (250, 250, 250))
+        screen.blit(text, (board_px + 20, 20 + index * 30))
+    
     clock.tick(60)
+    pygame.display.flip()
 
 pygame.quit()
