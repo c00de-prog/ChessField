@@ -25,7 +25,7 @@ flash_sq = None      # Square where the illegal move attempt happened
 flash_until = 0      # Timestamp (ms) until the red highlight stays visible
 
 font = pygame.font.SysFont("segoeuisymbol", 55)
-ui_font = pygame.font.SysFont("arial", 24)
+ui_font = pygame.font.SysFont("sfprodisplay", 28, bold=True)
 
 UNICODE_PIECES = {
     "P": "♙", "N": "♘", "B": "♗", "R": "♖", "Q": "♕", "K": "♔",
@@ -91,7 +91,7 @@ while running:
 
    
     panel_rect = pygame.Rect(board_px, 0, w - board_px, h)
-    pygame.draw.rect(screen, (35, 38, 45), panel_rect)
+    pygame.draw.rect(screen, (43, 46, 54), panel_rect)
                 
     # Draw board squares, highlights, and pieces
     for row in range(8):
@@ -129,12 +129,12 @@ while running:
             if board.is_checkmate():
                 winner = not board.turn
                 if winner == chess.WHITE:
-                    text = font.render("Checkmate! White Won!!", True, (250, 250, 250))
-                    text_c = text.get_rect(center=(320, 320))
+                    text = font.render("Checkmate! White Won!!", True, (21, 184, 209))
+                    text_c = text.get_rect(center=screen.get_rect().center)
                     screen.blit(text, text_c)
                 else:
-                    text = font.render("Checkmate! Black Won!!", True, (250, 250, 250))
-                    text_c = text.get_rect(center=(320, 320))
+                    text = font.render("Checkmate! Black Won!!", True, (21, 184, 209))
+                    text_c = text.get_rect(center=screen.get_rect().center)
                     screen.blit(text, text_c)
             
 
@@ -150,7 +150,12 @@ while running:
         flash_until = 0
     for index, move_text in enumerate(move_history):
         text = ui_font.render(move_text, True, (250, 250, 250))
-        screen.blit(text, (board_px + 20, 20 + index * 30))
+        screen.blit(text, (board_px + 100 + (index % 2) * 150, 40 +(index // 2) * 30 ))
+        row_num = index // 2 
+        move_number = row_num + 1
+        if index % 2 == 0:
+            num_text = ui_font.render(f"{move_number}.", True, (130, 135, 145))
+            screen.blit(num_text, (board_px + 20, 40 + row_num * 30))   
     
     clock.tick(60)
     pygame.display.flip()
