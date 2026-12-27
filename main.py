@@ -136,6 +136,16 @@ while running:
                     text_color = light
                 num_surf = coord_font.render(str(8 - row), True, text_color)
                 screen.blit(num_surf, (rect.left + 4, rect.top + 3))
+
+            if row == 7:
+                if color == light:
+                        text_color = dark
+                else:
+                        text_color = light
+                file_surf = coord_font.render(chess.FILE_NAMES[col], True, text_color)
+                file_rect = file_surf.get_rect(bottomright=(rect.right - 4, rect.bottom - 2))
+                screen.blit(file_surf, file_rect)
+                  
             check = board.is_check()
 
             sq = chess.square(col, 7 - row)
