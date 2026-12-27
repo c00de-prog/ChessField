@@ -32,13 +32,22 @@ exit_rect = pygame.Rect(0, 0, 0, 0)
 # Fonts
 coord_font = pygame.font.SysFont("arial", 15, bold=True)
 title_font = pygame.font.SysFont("arial", 26, bold=True)
-font = pygame.font.SysFont("segoeuisymbol", 55)
+font = pygame.font.SysFont("arial", 36, bold=True)
 ui_font = pygame.font.SysFont("arial", 22, bold=True)
 
-UNICODE_PIECES = {
-    "P": "♙", "N": "♘", "B": "♗", "R": "♖", "Q": "♕", "K": "♔",
-    "p": "♟", "n": "♞", "b": "♝", "r": "♜", "q": "♛", "k": "♚",
+# Load piece images from assets folder
+PIECE_FILES = {
+    "P": "wP.svg", "N": "wN.svg", "B": "wB.svg",
+    "R": "wR.svg", "Q": "wQ.svg", "K": "wK.svg",
+    "p": "bP.svg", "n": "bN.svg", "b": "bB.svg",
+    "r": "bR.svg", "q": "bQ.svg", "k": "bK.svg",
 }
+
+
+
+
+scaled_pieces = {}
+cached_sq_size = 0
 
 board = chess.Board()
 move_history = []
@@ -105,6 +114,16 @@ while running:
     board_x = menu_w + pad
     board_y = (h - board_px) // 2
 
+    # Rescale piece images only when square size changes
+    if sq_size != cached_sq_size:
+        piece_px = int(sq_size * 0.82)
+        scaled_pieces = {
+            symbol: pygame.image.load_sized_svg(f"assets/{filename}", (piece_px, piece_px)).convert_alpha()
+            for symbol, filename in PIECE_FILES.items()
+        }
+        cached_sq_size = sq_size
+
+
     # Draw left menu
     menu_rect = pygame.Rect(0, 0, menu_w, h)
     pygame.draw.rect(screen, (26, 28, 33), menu_rect)
@@ -123,31 +142,27 @@ while running:
     panel_rect = pygame.Rect(panel_x, 0, w - panel_x, h)
     pygame.draw.rect(screen, (43, 46, 54), panel_rect)
 
-    # Draw board squares, highlights, and pieces
+    # Draw board squares, coordinates, highlights, and pieces
     for row in range(8):
         for col in range(8):
             color = light if (row + col) % 2 == 0 else dark
             rect = pygame.Rect(board_x + col * sq_size, board_y + row * sq_size, sq_size, sq_size)
             pygame.draw.rect(screen, color, rect)
-            if col == 0: 
-                if color == light:
-                    text_color = dark
-                else:
-                    text_color = light
+
+            # Rank numbers (8..1) on the left edge
+            if col == 0:
+                text_color = dark if color == light else light
                 num_surf = coord_font.render(str(8 - row), True, text_color)
                 screen.blit(num_surf, (rect.left + 4, rect.top + 3))
 
+            # File letters (a..h) on the bottom edge
             if row == 7:
-                if color == light:
-                        text_color = dark
-                else:
-                        text_color = light
+                text_color = dark if color == light else light
                 file_surf = coord_font.render(chess.FILE_NAMES[col], True, text_color)
                 file_rect = file_surf.get_rect(bottomright=(rect.right - 4, rect.bottom - 2))
                 screen.blit(file_surf, file_rect)
-                  
-            check = board.is_check()
 
+            check = board.is_check()
             sq = chess.square(col, 7 - row)
             piece = board.piece_at(sq)
 
@@ -155,6 +170,7 @@ while running:
             if sq == selected_sq:
                 pygame.draw.rect(screen, (246, 246, 105), rect, 4)
 
+            # Green dots for legal destination squares
             if selected_sq is not None:
                 for move in board.legal_moves:
                     if move.from_square == selected_sq:
@@ -166,14 +182,14 @@ while running:
                 if flash_sq == sq:
                     pygame.draw.rect(screen, (220, 60, 60), rect, 4)
 
+            # Red border on king in check
             if check:
                 if sq == board.king(board.turn):
                     pygame.draw.rect(screen, (220, 60, 60), rect, 4)
 
-            # Draw the piece over the square and borders
+            # Draw the piece image over the square and borders
             if piece is not None:
-                symbol = UNICODE_PIECES[piece.symbol()]
-                surf = font.render(symbol, True, (20, 20, 20))
+                surf = scaled_pieces[piece.symbol()]
                 screen.blit(surf, surf.get_rect(center=rect.center))
 
     # Draw checkmate text over the center of the board
