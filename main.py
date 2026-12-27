@@ -30,6 +30,7 @@ sq_size = 64
 exit_rect = pygame.Rect(0, 0, 0, 0)
 
 # Fonts
+coord_font = pygame.font.SysFont("arial", 15, bold=True)
 title_font = pygame.font.SysFont("arial", 26, bold=True)
 font = pygame.font.SysFont("segoeuisymbol", 55)
 ui_font = pygame.font.SysFont("arial", 22, bold=True)
@@ -128,6 +129,13 @@ while running:
             color = light if (row + col) % 2 == 0 else dark
             rect = pygame.Rect(board_x + col * sq_size, board_y + row * sq_size, sq_size, sq_size)
             pygame.draw.rect(screen, color, rect)
+            if col == 0: 
+                if color == light:
+                    text_color = dark
+                else:
+                    text_color = light
+                num_surf = coord_font.render(str(8 - row), True, text_color)
+                screen.blit(num_surf, (rect.left + 4, rect.top + 3))
             check = board.is_check()
 
             sq = chess.square(col, 7 - row)
