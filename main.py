@@ -15,11 +15,13 @@ running = True
 # Colors
 light = (238, 214, 177)
 dark = (184, 139, 94)
+last_move_light = (246, 246, 130)
+last_move_dark = (186, 202, 68)
 
 # Selection and error-highlight state
-selected_sq = None   # Index of the selected piece (0..63), or None
-flash_sq = None      # Square where the illegal move attempt happened
-flash_until = 0      # Timestamp (ms) until the red highlight stays visible
+selected_sq = None
+flash_sq = None
+flash_until = 0
 
 # Layout variables
 menu_w = 170
@@ -27,24 +29,26 @@ pad = 24
 board_x = menu_w + pad
 board_y = pad
 sq_size = 64
+
 exit_rect = pygame.Rect(0, 0, 0, 0)
+undo_rect = pygame.Rect(0, 0, 0, 0)
+reset_rect = pygame.Rect(0, 0, 0, 0)
 
 # Fonts
 coord_font = pygame.font.SysFont("arial", 15, bold=True)
 title_font = pygame.font.SysFont("arial", 26, bold=True)
+header_font = pygame.font.SysFont("arial", 21, bold=True)
 font = pygame.font.SysFont("arial", 36, bold=True)
-ui_font = pygame.font.SysFont("arial", 22, bold=True)
+ui_font = pygame.font.SysFont("arial", 20, bold=True)
+btn_font = pygame.font.SysFont("arial", 18, bold=True)
 
-# Load piece images from assets folder
+# Piece SVG mapping
 PIECE_FILES = {
     "P": "wP.svg", "N": "wN.svg", "B": "wB.svg",
     "R": "wR.svg", "Q": "wQ.svg", "K": "wK.svg",
     "p": "bP.svg", "n": "bN.svg", "b": "bB.svg",
     "r": "bR.svg", "q": "bQ.svg", "k": "bK.svg",
 }
-
-
-
 
 scaled_pieces = {}
 cached_sq_size = 0
@@ -57,10 +61,27 @@ while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            # Check click on "Выход" button
+            # Left menu: Exit button
             if exit_rect.collidepoint(event.pos):
                 running = False
+                continue
+
+            # Right panel: Undo move button
+            if undo_rect.collidepoint(event.pos):
+                if board.move_stack:
+                    board.pop()
+                    move_history.pop()
+                    selected_sq = None
+                continue
+
+            # Right panel: New game button
+            if reset_rect.collidepoint(event.pos):
+                board.reset()
+                move_history.clear()
+                selected_sq = None
+                flash_sq = None
                 continue
 
             x, y = event.pos
@@ -70,7 +91,7 @@ while running:
             if not (0 <= col < 8 and 0 <= row < 8):
                 continue
 
-            # Convert screen coordinates to a python-chess square index (rank 0 at bottom)
+            # Convert screen coordinates to a python-chess square index
             sq = chess.square(col, 7 - row)
 
             if selected_sq is None:
@@ -81,17 +102,34 @@ while running:
             else:
                 # Second click: attempt the move
                 target_piece = board.piece_at(sq)
+
                 if target_piece is not None and target_piece.color == board.turn:
                     selected_sq = sq
                 else:
                     piece = board.piece_at(selected_sq)
+
+                    if piece is None:
+                        selected_sq = None
+                        continue
+
                     check = piece.piece_type
                     move = chess.Move(selected_sq, sq)
+
                     if check == chess.PAWN:
-                        if piece.color == chess.WHITE and chess.square_rank(sq) == 7:
-                            move = chess.Move(selected_sq, sq, promotion=chess.QUEEN)
-                        elif piece.color == chess.BLACK and chess.square_rank(sq) == 0:
-                            move = chess.Move(selected_sq, sq, promotion=chess.QUEEN)
+                        if (
+                            piece.color == chess.WHITE
+                            and chess.square_rank(sq) == 7
+                        ):
+                            move = chess.Move(
+                                selected_sq, sq, promotion=chess.QUEEN
+                            )
+                        elif (
+                            piece.color == chess.BLACK
+                            and chess.square_rank(sq) == 0
+                        ):
+                            move = chess.Move(
+                                selected_sq, sq, promotion=chess.QUEEN
+                            )
 
                     if move in board.legal_moves:
                         san = board.san(move)
@@ -114,108 +152,237 @@ while running:
     board_x = menu_w + pad
     board_y = (h - board_px) // 2
 
-    # Rescale piece images only when square size changes
+    # Render SVGs only when square size changes
     if sq_size != cached_sq_size:
         piece_px = int(sq_size * 0.82)
         scaled_pieces = {
-            symbol: pygame.image.load_sized_svg(f"assets/{filename}", (piece_px, piece_px)).convert_alpha()
+            symbol: pygame.image.load_sized_svg(
+                f"assets/{filename}", (piece_px, piece_px)
+            ).convert_alpha()
             for symbol, filename in PIECE_FILES.items()
         }
         cached_sq_size = sq_size
 
-
-    # Draw left menu
+    # Left menu
     menu_rect = pygame.Rect(0, 0, menu_w, h)
     pygame.draw.rect(screen, (26, 28, 33), menu_rect)
 
     title_surf = title_font.render("ChessField", True, (250, 250, 250))
     screen.blit(title_surf, (20, 22))
 
-    # Draw "Выход" button at the bottom of the left menu
     exit_rect = pygame.Rect(16, h - 56, menu_w - 32, 40)
     pygame.draw.rect(screen, (45, 48, 56), exit_rect, border_radius=8)
-    exit_surf = ui_font.render("Выход", True, (230, 230, 230))
+    exit_surf = btn_font.render("Выход", True, (230, 230, 230))
     screen.blit(exit_surf, exit_surf.get_rect(center=exit_rect.center))
 
-    # Draw right panel
+    # Right panel
     panel_x = board_x + board_px + pad
-    panel_rect = pygame.Rect(panel_x, 0, w - panel_x, h)
-    pygame.draw.rect(screen, (43, 46, 54), panel_rect)
+    panel_w = w - panel_x
+    panel_rect = pygame.Rect(panel_x, 0, panel_w, h)
+    pygame.draw.rect(screen, (32, 34, 40), panel_rect)
 
-    # Draw board squares, coordinates, highlights, and pieces
+    # Header with turn and game status
+    header_h = 56
+    header_rect = pygame.Rect(panel_x, 0, panel_w, header_h)
+    pygame.draw.rect(screen, (26, 28, 33), header_rect)
+
+    if board.is_checkmate():
+        status_text = (
+            "Мат! Победа белых"
+            if board.turn == chess.BLACK
+            else "Мат! Победа чёрных"
+        )
+        status_color = (21, 184, 209)
+    elif board.is_stalemate() or board.is_insufficient_material():
+        status_text = "Ничья"
+        status_color = (200, 200, 200)
+    elif board.is_check():
+        status_text = (
+            "Шах! Ход белых"
+            if board.turn == chess.WHITE
+            else "Шах! Ход чёрных"
+        )
+        status_color = (235, 95, 95)
+    else:
+        status_text = (
+            "Ход белых"
+            if board.turn == chess.WHITE
+            else "Ход чёрных"
+        )
+        status_color = (240, 240, 240)
+
+    status_surf = header_font.render(status_text, True, status_color)
+    screen.blit(
+        status_surf,
+        status_surf.get_rect(midleft=(panel_x + 20, header_h // 2)),
+    )
+
+    # Move history list
+    footer_h = 68
+    list_top = header_h + 8
+    list_bottom = h - footer_h - 8
+    row_h = 34
+    max_visible_rows = max(1, (list_bottom - list_top) // row_h)
+
+    total_rows = (len(move_history) + 1) // 2
+    start_row = max(0, total_rows - max_visible_rows)
+
+    # Draw alternating row backgrounds
+    for visible_i in range(min(total_rows, max_visible_rows)):
+        actual_row = start_row + visible_i
+        row_y = list_top + visible_i * row_h
+        row_bg = (38, 41, 48) if actual_row % 2 == 0 else (32, 34, 40)
+        pygame.draw.rect(screen, row_bg, (panel_x, row_y, panel_w, row_h))
+
+    # Draw move numbers and move texts
+    col_white_x = panel_x + 62
+    col_black_x = panel_x + 62 + max(75, (panel_w - 75) // 2)
+
+    for index, move_text in enumerate(move_history):
+        row_num = index // 2
+        if row_num < start_row:
+            continue
+
+        visible_i = row_num - start_row
+        row_y = list_top + visible_i * row_h
+        center_y = row_y + row_h // 2
+
+        if index % 2 == 0:
+            num_surf = ui_font.render(
+                f"{row_num + 1}.", True, (130, 135, 145)
+            )
+            screen.blit(
+                num_surf,
+                num_surf.get_rect(midleft=(panel_x + 18, center_y)),
+            )
+
+        move_x = col_white_x if index % 2 == 0 else col_black_x
+        move_surf = ui_font.render(move_text, True, (240, 242, 245))
+        move_rect = move_surf.get_rect(midleft=(move_x, center_y))
+
+        if index == len(move_history) - 1:
+            pill_rect = move_rect.inflate(14, 6)
+            pygame.draw.rect(
+                screen, (65, 70, 82), pill_rect, border_radius=6
+            )
+
+        screen.blit(move_surf, move_rect)
+
+    # Bottom controls
+    footer_rect = pygame.Rect(panel_x, h - footer_h, panel_w, footer_h)
+    pygame.draw.rect(screen, (26, 28, 33), footer_rect)
+
+    btn_gap = 12
+    btn_w = (panel_w - 32 - btn_gap) // 2
+    btn_h = 40
+    btn_y = h - footer_h + (footer_h - btn_h) // 2
+
+    undo_rect = pygame.Rect(panel_x + 16, btn_y, btn_w, btn_h)
+    reset_rect = pygame.Rect(
+        panel_x + 16 + btn_w + btn_gap, btn_y, btn_w, btn_h
+    )
+
+    pygame.draw.rect(screen, (45, 48, 56), undo_rect, border_radius=8)
+    undo_surf = btn_font.render("Назад", True, (230, 230, 230))
+    screen.blit(undo_surf, undo_surf.get_rect(center=undo_rect.center))
+
+    pygame.draw.rect(screen, (58, 115, 75), reset_rect, border_radius=8)
+    reset_surf = btn_font.render("Новая игра", True, (245, 245, 245))
+    screen.blit(reset_surf, reset_surf.get_rect(center=reset_rect.center))
+
+    # Board rendering
+    last_move = board.peek() if board.move_stack else None
+
     for row in range(8):
         for col in range(8):
-            color = light if (row + col) % 2 == 0 else dark
-            rect = pygame.Rect(board_x + col * sq_size, board_y + row * sq_size, sq_size, sq_size)
+            is_light = (row + col) % 2 == 0
+            sq = chess.square(col, 7 - row)
+
+            # Highlight squares of the last move
+            if last_move and (
+                sq == last_move.from_square or sq == last_move.to_square
+            ):
+                color = last_move_light if is_light else last_move_dark
+            else:
+                color = light if is_light else dark
+
+            rect = pygame.Rect(
+                board_x + col * sq_size,
+                board_y + row * sq_size,
+                sq_size,
+                sq_size,
+            )
             pygame.draw.rect(screen, color, rect)
 
             # Rank numbers (8..1) on the left edge
             if col == 0:
-                text_color = dark if color == light else light
+                text_color = dark if is_light else light
                 num_surf = coord_font.render(str(8 - row), True, text_color)
                 screen.blit(num_surf, (rect.left + 4, rect.top + 3))
 
             # File letters (a..h) on the bottom edge
             if row == 7:
-                text_color = dark if color == light else light
-                file_surf = coord_font.render(chess.FILE_NAMES[col], True, text_color)
-                file_rect = file_surf.get_rect(bottomright=(rect.right - 4, rect.bottom - 2))
+                text_color = dark if is_light else light
+                file_surf = coord_font.render(
+                    chess.FILE_NAMES[col], True, text_color
+                )
+                file_rect = file_surf.get_rect(
+                    bottomright=(rect.right - 4, rect.bottom - 2)
+                )
                 screen.blit(file_surf, file_rect)
 
-            check = board.is_check()
-            sq = chess.square(col, 7 - row)
-            piece = board.piece_at(sq)
-
-            # Yellow border for the selected piece
+            # Selected square
             if sq == selected_sq:
                 pygame.draw.rect(screen, (246, 246, 105), rect, 4)
 
-            # Green dots for legal destination squares
+            # Legal move hints
             if selected_sq is not None:
                 for move in board.legal_moves:
-                    if move.from_square == selected_sq:
-                        if move.to_square == sq:
-                            pygame.draw.circle(screen, (70, 120, 85), rect.center, sq_size // 10)
+                    if (
+                        move.from_square == selected_sq
+                        and move.to_square == sq
+                    ):
+                        pygame.draw.circle(
+                            screen,
+                            (70, 120, 85),
+                            rect.center,
+                            sq_size // 10,
+                        )
 
-            # Red border on illegal move while the timer is still active
-            if flash_sq is not None and pygame.time.get_ticks() < flash_until:
-                if flash_sq == sq:
-                    pygame.draw.rect(screen, (220, 60, 60), rect, 4)
+            # Illegal move flash
+            if (
+                flash_sq is not None
+                and pygame.time.get_ticks() < flash_until
+                and flash_sq == sq
+            ):
+                pygame.draw.rect(screen, (220, 60, 60), rect, 4)
 
-            # Red border on king in check
-            if check:
-                if sq == board.king(board.turn):
-                    pygame.draw.rect(screen, (220, 60, 60), rect, 4)
+            # King in check
+            if board.is_check() and sq == board.king(board.turn):
+                pygame.draw.rect(screen, (220, 60, 60), rect, 4)
 
-            # Draw the piece image over the square and borders
+            # Draw piece SVG
+            piece = board.piece_at(sq)
             if piece is not None:
                 surf = scaled_pieces[piece.symbol()]
                 screen.blit(surf, surf.get_rect(center=rect.center))
 
-    # Draw checkmate text over the center of the board
+    # Checkmate banner over board center
     if board.is_checkmate():
         winner = not board.turn
-        msg = "Checkmate! White Won!!" if winner == chess.WHITE else "Checkmate! Black Won!!"
+        msg = (
+            "Checkmate! White Won!!"
+            if winner == chess.WHITE
+            else "Checkmate! Black Won!!"
+        )
         text = font.render(msg, True, (21, 184, 209))
         board_center = (board_x + board_px // 2, board_y + board_px // 2)
         screen.blit(text, text.get_rect(center=board_center))
 
-    # Reset the error timer outside the board loops so frame state stays consistent
+    # Reset illegal move timer
     if flash_sq is not None and pygame.time.get_ticks() >= flash_until:
         flash_sq = None
         flash_until = 0
-
-    # Draw move history on the right panel
-    for index, move_text in enumerate(move_history):
-        row_num = index // 2
-        move_number = row_num + 1
-
-        if index % 2 == 0:
-            num_text = ui_font.render(f"{move_number}.", True, (130, 135, 145))
-            screen.blit(num_text, (panel_x + 20, 40 + row_num * 32))
-
-        text = ui_font.render(move_text, True, (250, 250, 250))
-        screen.blit(text, (panel_x + 70 + (index % 2) * 95, 40 + row_num * 32))
 
     clock.tick(60)
     pygame.display.flip()
