@@ -1,15 +1,21 @@
 import pygame
 import chess
+import chess.engine
 
 pygame.init()
 screen = pygame.display.set_mode((924, 640), pygame.RESIZABLE)
 pygame.display.set_caption("ChessField")
 clock = pygame.time.Clock()
 
+engine =  chess.engine.SimpleEngine.popen_uci("engine/stockfish.exe")
+engine.configure({"UCI_LimitStrength": True, "UCI_Elo": 1350})
+
 window = pygame.Window.from_display_module()
 window.minimum_size = (924, 640)
 window.maximize()
 
+bot_thinking = False
+bot_move_at = 0
 running = True
 
 # Colors
@@ -136,6 +142,8 @@ while running:
                         move_history.append(san)
                         board.push(move)
                         selected_sq = None
+                        bot_thinking = True
+                        bot_move_at = pygame.time.get_ticks() + 1500
                     else:
                         # Illegal move: trigger a 300 ms flash and clear selection
                         flash_sq = sq
@@ -172,7 +180,7 @@ while running:
 
     exit_rect = pygame.Rect(16, h - 56, menu_w - 32, 40)
     pygame.draw.rect(screen, (45, 48, 56), exit_rect, border_radius=8)
-    exit_surf = btn_font.render("Выход", True, (230, 230, 230))
+    exit_surf = btn_font.render("Quit", True, (230, 230, 230))
     screen.blit(exit_surf, exit_surf.get_rect(center=exit_rect.center))
 
     # Right panel
@@ -188,9 +196,9 @@ while running:
 
     if board.is_checkmate():
         status_text = (
-            "Мат! Победа белых"
+            "Checkmate! White wins."
             if board.turn == chess.BLACK
-            else "Мат! Победа чёрных"
+            else "Checkmate! Black wins."
         )
         status_color = (21, 184, 209)
     elif board.is_stalemate() or board.is_insufficient_material():
@@ -198,16 +206,16 @@ while running:
         status_color = (200, 200, 200)
     elif board.is_check():
         status_text = (
-            "Шах! Ход белых"
+            "Check! White to move"
             if board.turn == chess.WHITE
-            else "Шах! Ход чёрных"
+            else "Check! Black to move"
         )
         status_color = (235, 95, 95)
     else:
         status_text = (
-            "Ход белых"
+            "White to move"
             if board.turn == chess.WHITE
-            else "Ход чёрных"
+            else "Black to move"
         )
         status_color = (240, 240, 240)
 
@@ -283,11 +291,11 @@ while running:
     )
 
     pygame.draw.rect(screen, (45, 48, 56), undo_rect, border_radius=8)
-    undo_surf = btn_font.render("Назад", True, (230, 230, 230))
+    undo_surf = btn_font.render("Undo", True, (230, 230, 230))
     screen.blit(undo_surf, undo_surf.get_rect(center=undo_rect.center))
 
     pygame.draw.rect(screen, (58, 115, 75), reset_rect, border_radius=8)
-    reset_surf = btn_font.render("Новая игра", True, (245, 245, 245))
+    reset_surf = btn_font.render("New Game", True, (245, 245, 245))
     screen.blit(reset_surf, reset_surf.get_rect(center=reset_rect.center))
 
     # Board rendering
@@ -384,7 +392,19 @@ while running:
         flash_sq = None
         flash_until = 0
 
+    pygame.display.flip()
+
+    if bot_thinking and pygame.time.get_ticks() >= bot_move_at:
+        if board.turn == chess.BLACK and not board.is_game_over():
+            result = engine.play(board, chess.engine.Limit(time=0.05, depth=6))
+            san = board.san(result.move)
+            move_history.append(san)
+            board.push(result.move)
+        bot_thinking = False
+
+    
     clock.tick(60)
     pygame.display.flip()
 
+engine.quit()
 pygame.quit()
