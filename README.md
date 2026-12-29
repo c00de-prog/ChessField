@@ -207,3 +207,8 @@ Third-party components are subject to their respective licenses.
 ---
 
 **ChessField — Play. Analyze. Learn. Improve.**
+> [!WARNING]
+> ChessField is currently in active development and has only been tested
+> on the developer's computer. Compatibility with other hardware and
+> operating systems is not guaranteed. Bugs and unexpected behavior may occur.
+> Please report any issues through GitHub Issues.
