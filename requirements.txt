@@ -1,0 +1,4 @@
+pygame-ce
+python-chess
+requests
+keyring
